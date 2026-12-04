@@ -18,9 +18,9 @@
 #include <Preferences.h>
 
 // ===== WIFI & SERVER =====
-const char* ssid = "Dinh Van";
-const char* password = "29112004";
-const char* serverHost = "192.168.90.107";
+const char* ssid = ;
+const char* password = ;
+const char* serverHost = ;
 const uint16_t serverPort = 3000;
 
 // ===== CHAN =====
