@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Store IoT Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: #f8fafc;
+    }
+
+    .card {
+      background: rgba(255, 255, 255, .92);
+      border: 1px solid #e2e8f0;
+      border-radius: 1rem;
+      padding: 1.5rem;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, .05);
+    }
+
+    .tab {
+      display: none;
+    }
+
+    .tab.active {
+      display: block;
+    }
+
+    .btn {
+      padding: .4rem .9rem;
+      border-radius: .6rem;
+      font-size: 12px;
+      font-weight: 600;
+      color: #fff;
+      background: #4f46e5;
+      transition: .15s;
+    }
+
+    .btn:hover {
+      filter: brightness(.92);
+    }
+
+    .inp {
+      width: 4rem;
+      padding: .25rem .5rem;
+      font-size: 12px;
+      text-align: right;
+      border: 1px solid #e2e8f0;
+      border-radius: .5rem;
+      outline: none;
+    }
+
+    .badge {
+      padding: .1rem .5rem;
+      border-radius: .4rem;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 50px;
+      height: 24px;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: #cbd5e1;
+      transition: .3s;
+      border-radius: 24px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: .3s;
+      border-radius: 50%;
+    }
+
+    input:checked+.slider {
+      background-color: #4f46e5;
+    }
+
+    input:checked+.slider:before {
+      transform: translateX(26px);
+    }
+  </style>
+</head>
+
+<body class="text-slate-800 min-h-screen flex flex-col justify-between">
+  <div class="flex h-screen overflow-hidden">
+
+    <!-- SIDEBAR -->
+    <aside class="w-64 bg-white border-r border-slate-200 flex flex-col justify-between p-5 hidden md:flex shadow-sm">
+      <div>
+        <div class="flex items-center gap-3 px-2 mb-8">
+          <div class="p-2.5 bg-indigo-600 rounded-xl text-white shadow-md"><i data-lucide="store" class="w-6 h-6"></i>
+          </div>
+          <div><span class="font-bold text-lg text-slate-900 block leading-none">SmartStore IoT</span><span
+              class="text-[11px] text-slate-400">STM32 & ESP32 Hub</span></div>
+        </div>
+        <nav id="nav" class="space-y-1.5"></nav>
+      </div>
+      <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-2 text-xs">
+        <div class="flex items-center justify-between font-semibold"><span>Hệ thống Hub</span><span
+            class="badge bg-emerald-100 text-emerald-700">Online</span></div>
+        <div class="text-slate-500">Cửa chính: <b id="sbDoor" class="text-emerald-600">Đóng (An toàn)</b></div>
+        <div class="text-slate-500">Cửa hàng: <b id="eMode" class="text-indigo-600 font-bold">🏪 MỞ CỬA</b></div>
+        <div class="text-slate-500">Trạng thái SIM: <b id="simStatus" class="text-slate-600">Đang kiểm tra...</b></div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 overflow-y-auto p-6 lg:p-8 space-y-6">
+      <div id="theftBanner"
+        class="hidden card !border-rose-300 !bg-rose-50 !text-rose-700 font-semibold flex items-center justify-between gap-3">
+        <span id="theftText"></span>
+        <button class="btn !bg-rose-600" onclick="$('theftBanner').classList.add('hidden')">Đã biết</button>
+      </div>
+      <header class="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
+        <div>
+          <h1 id="ttl" class="text-2xl font-bold text-slate-900"></h1>
+          <p id="sub" class="text-sm text-slate-500"></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 text-xs font-medium text-slate-700">
+          <div class="card !p-2 !px-3 flex items-center gap-2"><i data-lucide="calendar"
+              class="w-4 h-4 text-indigo-600"></i><span id="dt"></span></div>
+          <div class="card !p-2 !px-3 flex items-center gap-2"><i data-lucide="clock"
+              class="w-4 h-4 text-slate-400"></i><span id="tm"></span></div>
+          <button class="btn" onclick="logout()">Đăng xuất</button>
+          <div class="card !p-2 !px-4 flex items-center gap-3 bg-white">
+            <span id="switchLabel" class="font-bold text-slate-600">🏪 Mở cửa</span>
+            <label class="switch"><input type="checkbox" id="nightModeSwitch"
+                onchange="handleNightModeSwitch(this)"><span class="slider"></span></label>
+          </div>
+        </div>
+      </header>
+
+      <!-- TAB 1: KHÁCH HÀNG -->
+      <section id="t-customers" class="tab active space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="card space-y-3">
+            <p class="text-sm font-medium text-slate-500">Khách đang có mặt trong cửa hàng</p>
+            <h2 class="text-5xl font-extrabold text-indigo-600"><span id="N">0</span><span
+                class="text-xl text-slate-400 font-semibold"> người</span></h2>
+            <div class="h-3 bg-slate-100 rounded-full overflow-hidden">
+              <div id="bar" class="h-full bg-indigo-500 rounded-full transition-all" style="width:0%"></div>
+            </div>
+          </div>
+          <div class="card space-y-3">
+            <p class="text-sm font-medium text-slate-500">Lượt khách hôm nay</p>
+            <div class="grid grid-cols-2 gap-4">
+              <div class="p-4 bg-emerald-50 rounded-xl text-center">
+                <p class="text-xs text-emerald-700">Vào</p><b id="inToday" class="text-4xl text-emerald-600">0</b>
+              </div>
+              <div class="p-4 bg-rose-50 rounded-xl text-center">
+                <p class="text-xs text-rose-700">Ra</p><b id="outToday" class="text-4xl text-rose-600">0</b>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-bold text-lg flex items-center gap-2"><i data-lucide="bar-chart-3"
+                class="w-5 h-5 text-indigo-600"></i>Lưu lượng khách theo giờ</h2>
+            <div class="flex items-center gap-2 text-xs">
+              <select id="trafficDays" class="inp !w-28 !text-left" onchange="loadTraffic()">
+                <option value="7" selected>7 ngày</option>
+                <option value="30">30 ngày</option>
+              </select>
+              <button class="btn" onclick="loadTraffic()">Làm mới</button>
+            </div>
+          </div>
+          <div id="peakSummary" class="p-3 bg-indigo-50 rounded-xl text-sm text-indigo-900">Chưa có dữ liệu.</div>
+          <div id="trafficChart"></div>
+        </div>
+
+        <div class="card space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-bold text-lg flex items-center gap-2"><i data-lucide="calendar-days"
+                class="w-5 h-5 text-indigo-600"></i>Tổng khách vào mỗi ngày trong tháng</h2>
+            <input type="month" id="dailyMonth" class="inp !w-40 !text-left" onchange="loadDaily()">
+          </div>
+          <div id="dailySummary" class="text-sm text-slate-500"></div>
+          <div id="dailyChart"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: KỆ HÀNG & MÔI TRƯỜNG -->
+      <section id="t-shelves" class="tab space-y-6">
+        <div id="shelfWrap" class="grid grid-cols-1 lg:grid-cols-2 gap-6"></div>
+
+        <div class="card space-y-4">
+          <h2 class="font-bold text-lg flex items-center gap-2"><i data-lucide="lightbulb"
+              class="w-5 h-5 text-amber-500"></i>Chiếu sáng tiết kiệm năng lượng</h2>
+          <div class="flex items-center justify-between text-sm"><span class="text-slate-500">Chế độ hiện
+              tại:</span><span id="ltState" class="badge bg-slate-100 text-slate-700">--</span></div>
+          <div class="space-y-2 text-xs">
+            <div>
+              <div class="flex justify-between"><span>Đèn gian 1</span><b id="ltT1">0%</b></div>
+              <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div id="ltB1" class="h-full bg-amber-400 transition-all" style="width:0%"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between"><span>Đèn gian 2</span><b id="ltT2">0%</b></div>
+              <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div id="ltB2" class="h-full bg-amber-400 transition-all" style="width:0%"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between"><span>Đèn lối vào</span><b id="ltT3">0%</b></div>
+              <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div id="ltB3" class="h-full bg-amber-400 transition-all" style="width:0%"></div>
+              </div>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-3 text-center">
+            <div class="p-3 bg-slate-50 rounded-xl">
+              <p class="text-xs text-slate-500">Điện năng dùng</p><b id="enUsed">-- kWh</b>
+            </div>
+            <div class="p-3 bg-slate-50 rounded-xl">
+              <p class="text-xs text-slate-500">Nếu bật 100%</p><b id="enBase">-- kWh</b>
+            </div>
+            <div class="p-3 bg-emerald-50 rounded-xl">
+              <p class="text-xs text-emerald-700">Tiết kiệm</p><b id="enSaved" class="text-emerald-600">--%</b>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: AN NINH & CAMERA -->
+      <section id="t-security" class="tab space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="card space-y-4">
+            <h2 class="font-bold text-sm flex items-center gap-2"><i data-lucide="shield-alert"
+                class="w-4 h-4 text-orange-500"></i>Trạng thái An ninh từ STM32</h2>
+            <div class="p-4 bg-slate-50 rounded-xl space-y-3 text-sm">
+              <div class="flex justify-between items-center"><span>Cảm biến cửa từ (MC-38):</span><b id="secDoor"
+                  class="text-emerald-600">CLOSED</b></div>
+              <div class="flex justify-between items-center"><span>Chuyển động nội bộ (PIR):</span><b id="secMotion"
+                  class="text-slate-600">Không có</b></div>
+              <div class="flex justify-between items-center"><span>Khói/Gas (MQ-2):</span><b id="secSmoke"
+                  class="text-emerald-600">An toàn</b></div>
+              <div class="flex justify-between items-center"><span>Thẻ RFID gần nhất (cổng ra):</span><b
+                  id="rfidUidDisplay" class="font-mono text-indigo-700">Chưa quét</b></div>
+            </div>
+          </div>
+          <div class="card space-y-4">
+            <h2 class="font-bold text-sm flex items-center gap-2"><i data-lucide="video"
+                class="w-4 h-4 text-indigo-600"></i>ESP32-CAM Live Stream</h2>
+            <div
+              class="relative aspect-video bg-slate-900 rounded-xl overflow-hidden flex items-center justify-center text-slate-400 text-sm">
+              <img id="camImg" class="absolute inset-0 w-full h-full object-cover hidden" alt="stream">
+              <span id="camPh" class="text-center">Nhập IP ESP32-CAM để kết nối</span>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+              <span>http://</span><input id="camIp" class="inp !w-36 !text-left"
+                placeholder="192.168.1.50"><span>:81/stream</span>
+              <button class="btn" onclick="camConnect()">Kết nối</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="font-bold text-lg flex items-center gap-2"><i data-lucide="clipboard-list"
+                class="w-5 h-5 text-rose-500"></i>Nhật ký cảnh báo</h2>
+            <button class="btn" onclick="loadIncidents()">Làm mới</button>
+          </div>
+          <div id="alertLog" class="divide-y divide-slate-100">
+            <p class="text-sm text-slate-400 py-2">Chưa có cảnh báo nào.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: QUẦY & THẺ RFID -->
+      <section id="t-counter" class="tab space-y-6">
+        <div class="card space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 class="font-bold text-lg flex items-center gap-2"><i data-lucide="scan-line"
+                class="w-5 h-5 text-indigo-600"></i>Quầy RFID</h2>
+            <div class="flex items-center gap-4 text-sm font-medium">
+              <label class="flex items-center gap-1.5"><input type="radio" name="counterMode" value="assign" checked
+                  onchange="setCounterMode('assign')"> Gán thẻ</label>
+              <label class="flex items-center gap-1.5"><input type="radio" name="counterMode" value="checkout"
+                  onchange="setCounterMode('checkout')"> Thanh toán</label>
+            </div>
+          </div>
+          <p class="text-xs text-slate-500">Quẹt thẻ vào đầu đọc ở quầy. Thẻ đọc được gần nhất: <b id="lastScan"
+              class="font-mono text-indigo-700">Chưa quét</b></p>
+          <p id="counterMsg" class="text-sm"></p>
+
+          <!-- Gán thẻ -->
+          <div id="assignBox" class="space-y-3">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+              <div><label class="text-xs text-slate-500">UID thẻ</label>
+                <input id="assignUid" readonly placeholder="Quẹt thẻ để lấy UID"
+                  class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm font-mono bg-slate-50">
+              </div>
+              <div><label class="text-xs text-slate-500">Sản phẩm</label>
+                <select id="assignProduct" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm"></select>
+              </div>
+              <button class="btn !py-2" onclick="assignTag()">Lưu</button>
+            </div>
+            <p id="assignInfo" class="text-xs text-slate-500"></p>
+            <details class="text-sm">
+              <summary class="cursor-pointer text-indigo-600 font-medium">+ Thêm sản phẩm mới</summary>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end mt-3">
+                <div><label class="text-xs text-slate-500">Tên sản phẩm (nên viết không dấu để SMS không lỗi)</label>
+                  <input id="newName" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm">
+                </div>
+                <div><label class="text-xs text-slate-500">Giá (đ)</label>
+                  <input id="newPrice" type="number" min="0"
+                    class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm">
+                </div>
+                <button class="btn !py-2" onclick="addProduct()">Thêm</button>
+              </div>
+            </details>
+          </div>
+
+          <!-- Thanh toán -->
+          <div id="checkoutBox" class="space-y-3 hidden">
+            <ul id="cart" class="divide-y divide-slate-100 text-sm"></ul>
+            <div class="flex items-center justify-between"><span class="text-sm text-slate-500">Tổng cộng</span><b
+                id="cartTotal" class="text-2xl text-indigo-600">0 đ</b></div>
+            <div class="flex gap-2">
+              <button class="btn !py-2" onclick="doCheckout()">Hoàn tất thanh toán</button>
+              <button class="btn !bg-slate-500 !py-2" onclick="clearCart()">Hủy giỏ</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="card space-y-3">
+            <h2 class="font-bold text-lg flex items-center gap-2"><i data-lucide="boxes"
+                class="w-5 h-5 text-amber-500"></i>Tồn kho theo thẻ RFID</h2>
+            <p class="text-xs text-slate-500">Số thẻ còn gắn trên hàng chưa bán. Thẻ đã thanh toán nhưng chưa tháo được
+              tính riêng.</p>
+            <div id="inventory" class="divide-y divide-slate-100 text-sm"></div>
+          </div>
+          <div class="card space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="font-bold text-lg flex items-center gap-2"><i data-lucide="receipt"
+                  class="w-5 h-5 text-emerald-500"></i>Hóa đơn gần đây</h2>
+              <button class="btn" onclick="loadInvoices()">Làm mới</button>
+            </div>
+            <div id="invoices" class="divide-y divide-slate-100 text-sm"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const f1 = (v, d = 1) => (typeof v === 'number') ? v.toFixed(d) : '--';
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const TABS = {
+      customers: ['Khách hàng', 'Số khách hiện tại, lượt vào/ra và thống kê lưu lượng', 'users'],
+      shelves: ['Kệ hàng & Môi trường', 'Trọng lượng kệ, nhiệt độ DHT22, quạt PID và chiếu sáng tiết kiệm năng lượng', 'boxes'],
+      security: ['An ninh & Camera', 'Cảm biến an ninh, camera giám sát và nhật ký cảnh báo', 'shield-alert'],
+      counter: ['Quầy & Thẻ RFID', 'Gán thẻ cho sản phẩm, thanh toán, tồn kho theo thẻ và hóa đơn', 'credit-card']
+    };
+    $('nav').innerHTML = Object.entries(TABS).map(([k, v]) => `<button id="n-${k}" onclick="go('${k}')" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-slate-600 hover:bg-slate-100 transition"><i data-lucide="${v[2]}" class="w-5 h-5"></i>${v[0]}</button>`).join('');
+
+    function go(k) {
+      document.querySelectorAll('.tab').forEach(e => e.classList.remove('active'));
+      $('t-' + k).classList.add('active');
+      Object.keys(TABS).forEach(t => $('n-' + t).className = 'w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition ' + (t === k ? 'bg-indigo-50 text-indigo-600 font-semibold' : 'text-slate-600 hover:bg-slate-100'));
+      $('ttl').innerText = TABS[k][0]; $('sub').innerText = TABS[k][1];
+    }
+    setInterval(() => {
+      $('tm').innerText = new Date().toLocaleTimeString('vi-VN');
+      $('dt').innerText = new Date().toLocaleDateString('vi-VN');
+    }, 1000);
+
+    let nightMode = false, nightLockUntil = 0;
+    async function camConnect() {
+      const ip = $('camIp').value.trim();
+      if (!ip) return;
+      try {   // báo cho server biết IP cam để chụp ảnh sự cố
+        const r = await fetch('/api/cam', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ip }) });
+        if (!r.ok) { alert((await r.json()).error || 'IP không hợp lệ'); return; }
+      } catch (e) { alert('Không gửi được IP lên server'); return; }
+      $('camImg').src = `http://${ip}:81/stream`;
+      $('camImg').classList.remove('hidden');
+      $('camPh').classList.add('hidden');
+    }
+    function handleNightModeSwitch(el) {
+      nightMode = el.checked; nightLockUntil = Date.now() + 10000;
+      updateNightModeUI(nightMode); sendCommand({ nightMode });
+    }
+    function updateNightModeUI(isNight) {
+      $('nightModeSwitch').checked = isNight;
+      // nightMode = true nghĩa là ĐÓNG CỬA (giữ tên biến và lệnh cũ để khớp ESP32/STM32)
+      $('switchLabel').innerText = isNight ? '🔒 Đóng cửa' : '🏪 Mở cửa';
+      $('eMode').innerText = isNight ? '🔒 ĐÓNG CỬA' : '🏪 MỞ CỬA';
+    }
+
+    /* ---------- KỆ HÀNG (loadcell chỉ hiển thị trọng lượng) ---------- */
+    function shelfCard(k) {
+      const m = k === 1 ? ['Gian 1: Thực phẩm chức năng', 'thermometer', 'rose'] : ['Gian 2: Mỹ phẩm cao cấp', 'package', 'amber'];
+      const tile = (label, id, cls, init) => `<div class="p-3 bg-slate-50 rounded-xl"><p class="text-xs text-slate-500">${label}</p><b id="${id}${k}" class="text-xl ${cls}">${init}</b></div>`;
+      return `<div class="card space-y-4">
+        <h2 class="font-bold text-lg flex items-center gap-2"><i data-lucide="${m[1]}" class="w-5 h-5 text-${m[2]}-500"></i>${m[0]}</h2>
+        <div class="grid grid-cols-3 gap-3">${tile('Nhiệt độ', 'tZ', 'text-rose-600', '-- °C')}${tile('Độ ẩm', 'hZ', 'text-sky-600', '-- %')}${tile('Quạt PID', 'fanSpeedZ', 'text-indigo-600', '-- %')}</div>
+        <div class="p-4 bg-indigo-50/60 rounded-xl space-y-3">
+          <span class="text-sm font-semibold">⚖️ Trọng lượng trên kệ</span>
+          <div><b id="weightZ${k}" class="text-3xl text-indigo-600">--</b><span class="text-sm text-slate-500"> g</span></div>
+          <div class="flex items-center justify-between text-xs"><span>💡 Đèn gian: <b id="zl${k}">--</b></span><button class="btn !bg-slate-500" onclick="tareShelf(${k})">Về 0</button></div>
+        </div></div>`;
+    }
+    $('shelfWrap').innerHTML = shelfCard(1) + shelfCard(2);
+
+    function tareShelf(k) {
+      if (!confirm(`Kệ gian ${k} đã được DỌN TRỐNG chưa?\nBấm OK để đặt khối lượng hiện tại làm mốc 0.`)) return;
+      sendCommand({ tare: k });
+    }
+
+    /* ---------- CHIẾU SÁNG & NĂNG LƯỢNG ---------- */
+    const LT_NAME = { ACTIVE: '🟢 Có khách', ECO: '🌱 Tiết kiệm', NIGHT: '🔒 Đóng cửa', ALERT: '🚨 Sự cố' };
+    function updateLighting(l) {
+      if (!l) return;
+      $('ltState').innerText = LT_NAME[l.state] || l.state;
+      [['1', l.z1], ['2', l.z2], ['3', l.lobby]].forEach(([k, v]) => { $('ltT' + k).innerText = v + '%'; $('ltB' + k).style.width = v + '%'; });
+      $('zl1').innerText = l.z1 + '%'; $('zl2').innerText = l.z2 + '%';
+    }
+    async function loadEnergy() {
+      try {
+        const d = await (await fetch('/api/energy?days=1')).json();
+        $('enUsed').innerText = d.usedKWh + ' kWh'; $('enBase').innerText = d.baseKWh + ' kWh'; $('enSaved').innerText = d.savedPercent + '%';
+      } catch (e) { }
+    }
+
+    /* ---------- KHÁCH HÀNG ---------- */
+    async function loadToday() {
+      try { const d = await (await fetch('/api/today')).json(); $('inToday').innerText = d.in; $('outToday').innerText = d.out; } catch (e) { }
+    }
+    let trafficChart = null, dailyChart = null;
+    async function loadTraffic() {
+      try {
+        const d = await (await fetch(`/api/traffic?days=${$('trafficDays').value}`)).json();
+        const hours = []; for (let h = 8; h <= 21; h++) hours.push(h);
+        const opts = {
+          chart: { type: 'line', height: 320, toolbar: { show: false }, fontFamily: 'inherit' },
+          series: [{ name: 'Trung bình mỗi giờ', type: 'column', data: hours.map(h => d.avgIn[h]) }, { name: 'Hôm nay', type: 'line', data: hours.map(h => d.todayIn[h]) }],
+          colors: [({ dataPointIndex }) => d.peakHours.includes(hours[dataPointIndex]) ? '#e11d48' : '#6366f1', '#f59e0b'],
+          stroke: { width: [0, 3] }, plotOptions: { bar: { columnWidth: '55%', borderRadius: 4 } },
+          xaxis: { categories: hours.map(h => h + 'h') },
+          yaxis: { title: { text: 'Lượt khách vào' }, labels: { formatter: v => v.toFixed(0) } },
+          dataLabels: { enabled: false }, legend: { position: 'top' }
+        };
+        if (!trafficChart) { trafficChart = new ApexCharts($('trafficChart'), opts); trafficChart.render(); } else trafficChart.updateOptions(opts);
+        $('peakSummary').innerText = d.peakHour === null
+          ? 'Chưa có dữ liệu lượt khách.'
+          : `🔥 Giờ cao điểm nhất: ${d.peakHour}h–${d.peakHour + 1}h (trung bình ${d.peakValue} lượt vào/giờ). Khung cao điểm (cột đỏ): ${d.peakHours.map(h => h + 'h').join(', ') || 'chưa rõ'}. ⏱️ Vắng nhất: ${d.quietHour}h. Dựa trên ${d.daysWithData} ngày dữ liệu.`;
+      } catch (e) { $('peakSummary').innerText = 'Không tải được dữ liệu: ' + e.message; }
+    }
+    async function loadDaily() {
+      try {
+        const d = await (await fetch(`/api/daily?month=${$('dailyMonth').value}`)).json();
+        const opts = {
+          chart: { type: 'bar', height: 300, toolbar: { show: false }, fontFamily: 'inherit' },
+          series: [{ name: 'Khách vào', data: d.days }], colors: ['#6366f1'],
+          plotOptions: { bar: { columnWidth: '65%', borderRadius: 3 } },
+          xaxis: { categories: d.days.map((_, i) => i + 1), title: { text: 'Ngày trong tháng' } },
+          yaxis: { title: { text: 'Lượt khách vào' }, labels: { formatter: v => v.toFixed(0) } }, dataLabels: { enabled: false }
+        };
+        if (!dailyChart) { dailyChart = new ApexCharts($('dailyChart'), opts); dailyChart.render(); } else dailyChart.updateOptions(opts);
+        const active = d.days.filter(v => v > 0).length;
+        $('dailySummary').innerText = `Tổng ${d.total} lượt khách vào trong tháng ${d.month.slice(5)}/${d.month.slice(0, 4)}` + (active ? ` · trung bình ${Math.round(d.total / active)} lượt/ngày (tính các ngày có dữ liệu).` : '.');
+      } catch (e) { $('dailySummary').innerText = 'Không tải được dữ liệu: ' + e.message; }
+    }
+
+    /* ---------- NHẬT KÝ CẢNH BÁO ---------- */
+    const TYPE_LBL = { SMOKE: '🔥 Khói/gas', THEFT: '🚨 Gian lận: hàng còn thẻ ra cổng', RFID: '💳 Thẻ RFID (bản cũ)', INTRUSION: '🚨 Xâm nhập' };
+    async function loadIncidents() {
+      try {
+        const list = await (await fetch('/api/incidents')).json();
+        $('alertLog').innerHTML = list.length ? list.map(i => {
+          const img = i.snapshot ? `<a href="/captures/${i.snapshot}" target="_blank"><img src="/captures/${i.snapshot}" class="w-24 h-16 object-cover rounded-lg"></a>` : `<div class="w-24 h-16 rounded-lg bg-slate-100 flex items-center justify-center text-[11px] text-slate-400">Không có ảnh</div>`;
+          const detail = i.type === 'THEFT' ? `<p class="text-sm text-rose-600 font-medium">${i.product_name ? esc(i.product_name) : 'Thẻ chưa đăng ký'}${i.uid ? ` <span class="font-mono text-xs text-slate-400">${esc(i.uid)}</span>` : ''}</p>` : '';
+          return `<div class="flex items-center gap-4 py-3">${img}<div><b>${TYPE_LBL[i.type] || esc(i.type)}</b>${detail}<p class="text-xs text-slate-500">${new Date(i.ts).toLocaleString('vi-VN')}</p></div></div>`;
+        }).join('') : '<p class="text-sm text-slate-400 py-2">Chưa có cảnh báo nào.</p>';
+      } catch (e) { }
+    }
+
+    /* ---------- QUẦY RFID: GÁN THẺ & THANH TOÁN ---------- */
+    let counterMode = 'assign', cart = [], msgTimer = null, theftTimer = null;
+    const money = v => Number(v).toLocaleString('vi-VN') + ' đ';
+
+    function counterMsg(text, ok = true) {
+      const el = $('counterMsg');
+      el.innerText = text;
+      el.className = 'text-sm font-medium ' + (ok ? 'text-emerald-600' : 'text-rose-600');
+      clearTimeout(msgTimer);
+      msgTimer = setTimeout(() => { el.innerText = ''; }, 7000);
+    }
+    async function postJson(url, body) {
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
+      return data;
+    }
+    function setCounterMode(m) {
+      counterMode = m;
+      $('assignBox').classList.toggle('hidden', m !== 'assign');
+      $('checkoutBox').classList.toggle('hidden', m !== 'checkout');
+      clearCart();
+    }
+    async function loadProducts() {
+      try {
+        const list = await (await fetch('/api/products')).json();
+        const cur = $('assignProduct').value;
+        $('assignProduct').innerHTML = list.map(p => `<option value="${p.id}">${esc(p.name)} - ${money(p.price)}</option>`).join('');
+        if (cur) $('assignProduct').value = cur;
+      } catch (e) { }
+    }
+    async function addProduct() {
+      const name = $('newName').value.trim(), price = $('newPrice').value;
+      if (!name || price === '') return counterMsg('Nhập đủ tên và giá sản phẩm', false);
+      try {
+        await postJson('/api/products', { name, price });
+        $('newName').value = ''; $('newPrice').value = '';
+        counterMsg('Đã thêm sản phẩm: ' + name);
+        loadProducts(); loadInventory();
+      } catch (e) { counterMsg(e.message, false); }
+    }
+    async function onTagScan(uid) {
+      if (!$('t-counter').classList.contains('active')) return;   // chỉ xử lý khi đang mở tab Quầy
+      $('lastScan').innerText = uid;
+      let info = null;
+      try { const r = await fetch('/api/tags/' + uid); if (r.ok) info = await r.json(); } catch (e) { }
+      if (counterMode === 'assign') {
+        $('assignUid').value = uid;
+        $('assignInfo').innerText = info && info.name
+          ? `Thẻ đang gán cho: ${info.name} (${info.status === 'PAID' ? 'đã thanh toán' : 'đang gắn trên hàng'}). Bấm Lưu sẽ ghi đè.`
+          : 'Thẻ mới, chưa gán sản phẩm nào.';
+      } else {
+        if (!info || !info.name) return counterMsg('Thẻ ' + uid + ' chưa gán sản phẩm', false);
+        if (info.status !== 'ATTACHED') return counterMsg(`${info.name}: thẻ này đã thanh toán rồi`, false);
+        if (cart.some(i => i.uid === uid)) return;
+        cart.push({ uid, name: info.name, price: Number(info.price) });
+        renderCart();
+      }
+    }
+    async function assignTag() {
+      const uid = $('assignUid').value, productId = $('assignProduct').value;
+      if (!uid) return counterMsg('Chưa có UID, hãy quẹt thẻ vào đầu đọc', false);
+      if (!productId) return counterMsg('Chưa có sản phẩm, hãy thêm sản phẩm trước', false);
+      try {
+        await postJson('/api/tags/assign', { uid, productId });
+        counterMsg('Đã gán thẻ ' + uid);
+        $('assignInfo').innerText = '';
+        loadInventory();
+      } catch (e) { counterMsg(e.message, false); }
+    }
+    function renderCart() {
+      $('cart').innerHTML = cart.length
+        ? cart.map(i => `<li class="flex justify-between py-2"><span>${esc(i.name)} <span class="font-mono text-xs text-slate-400">${esc(i.uid)}</span></span><b>${money(i.price)}</b></li>`).join('')
+        : '<li class="py-2 text-slate-400">Chưa có món nào. Quẹt thẻ trên hàng để thêm vào giỏ.</li>';
+      $('cartTotal').innerText = money(cart.reduce((s, i) => s + i.price, 0));
+    }
+    function clearCart() { cart = []; renderCart(); }
+    async function doCheckout() {
+      if (!cart.length) return counterMsg('Giỏ hàng đang trống', false);
+      try {
+        const d = await postJson('/api/checkout', { uids: cart.map(i => i.uid) });
+        counterMsg(`Hóa đơn #${d.invoiceId}, tổng ${money(d.total)}. Hãy tháo móc khóa khỏi hàng.`);
+        clearCart(); loadInventory(); loadInvoices();
+      } catch (e) { counterMsg(e.message, false); }
+    }
+    async function loadInventory() {
+      try {
+        const a = await (await fetch('/api/inventory')).json();
+        $('inventory').innerHTML = a.length ? a.map(p => `<div class="flex items-center justify-between py-2"><div><b>${esc(p.name)}</b><p class="text-xs text-slate-400">${money(p.price)}</p></div><div class="text-right"><b class="text-lg ${p.on_shelf === 0 ? 'text-rose-600' : 'text-indigo-600'}">${p.on_shelf}</b><span class="text-xs text-slate-500"> còn hàng</span>${p.paid_attached ? `<p class="text-xs text-amber-600">${p.paid_attached} thẻ chờ tháo</p>` : ''}</div></div>`).join('') : '<p class="text-slate-400 py-2">Chưa có sản phẩm.</p>';
+      } catch (e) { }
+    }
+    async function loadInvoices() {
+      try {
+        const a = await (await fetch('/api/invoices')).json();
+        $('invoices').innerHTML = a.length ? a.map(v => `<div class="py-2"><div class="flex justify-between"><b>Hóa đơn #${v.id}</b><b class="text-indigo-600">${money(v.total)}</b></div><p class="text-xs text-slate-400">${new Date(v.created_at).toLocaleString('vi-VN')}</p><p class="text-xs text-slate-600">${v.items.map(x => esc(x.name)).join(', ')}</p></div>`).join('') : '<p class="text-slate-400 py-2">Chưa có hóa đơn nào.</p>';
+      } catch (e) { }
+    }
+    function showTheft(d) {
+      const text = d.product
+        ? `🚨 GIAN LẬN: "${d.product}" ra cổng khi chưa tháo thẻ` + (d.status === 'PAID' ? ' (đã thanh toán, nhân viên quên tháo thẻ)' : ' (CHƯA thanh toán)')
+        : `🚨 Có thẻ RFID chưa đăng ký đi qua cổng (UID ${d.uid || '?'})`;
+      $('theftText').innerText = text;
+      $('theftBanner').classList.remove('hidden');
+      clearTimeout(theftTimer);
+      theftTimer = setTimeout(() => $('theftBanner').classList.add('hidden'), 30000);
+    }
+    renderCart();
+
+    /* ---------- ĐĂNG NHẬP ---------- */
+    // Hết phiên đăng nhập (server trả 401) thì quay về trang đăng nhập
+    const _fetch = window.fetch;
+    window.fetch = async (...a) => { const r = await _fetch(...a); if (r.status === 401) location.href = '/login'; return r; };
+    async function logout() { await fetch('/api/logout', { method: 'POST' }); location.href = '/login'; }
+
+    // Điền sẵn IP camera server đang dùng (nếu có)
+    fetch('/api/cam').then(r => r.json()).then(d => { if (d.ip && !$('camIp').value) $('camIp').value = d.ip; }).catch(() => { });
+
+    /* ---------- WEBSOCKET ---------- */
+    let ws;
+    function connectWebSocket() {
+      ws = new WebSocket(`ws://${window.location.hostname}:3000`);
+      ws.onopen = () => { console.log('✅ Đã kết nối WebSocket Server'); loadIncidents(); };
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data.alert === 'THEFT') { showTheft(data); setTimeout(loadIncidents, 800); return; }
+          if (data.snapshot || data.alert) { setTimeout(loadIncidents, 800); return; }
+          if (data.type === 'tag_scan') { onTagScan(String(data.uid || '').toUpperCase()); return; }
+          if (data.cust) { loadToday(); return; }
+          if (data.zone1 && data.zone2) {
+            updateLighting(data.lighting);
+            [1, 2].forEach(k => {
+              const z = data['zone' + k];
+              $('tZ' + k).innerText = f1(z.temp) + ' °C';
+              $('hZ' + k).innerText = f1(z.humidity) + ' %';
+              $('fanSpeedZ' + k).innerText = z.fan_percent + '%';
+              $('weightZ' + k).innerText = (typeof z.weight === 'number') ? z.weight.toFixed(0) : '--';
+            });
+            if (data.stm32_data) parseStm32Data(data.stm32_data);
+          }
+        } catch (err) { console.error('Lỗi parse WebSocket message:', err); }
+      };
+      ws.onclose = () => setTimeout(connectWebSocket, 3000);
+    }
+
+    let lastN = null;
+    function parseStm32Data(rawStr) {
+      if (typeof rawStr !== 'string') return;
+      let s = rawStr.trim();
+      if (s.startsWith('$')) s = s.substring(1);
+      const star = s.indexOf('*'); if (star !== -1) s = s.substring(0, star);
+      if (!s.startsWith('STS')) return;
+      const o = {};
+      s.split(',').forEach(p => { const kv = p.split('='); if (kv.length === 2) o[kv[0].trim()] = kv[1].trim(); });
+
+      if (o.CNT !== undefined) {
+        const N = parseInt(o.CNT);
+        $('N').innerText = N; $('bar').style.width = Math.min(100, N / 20 * 100) + '%';
+        if (N !== lastN) { lastN = N; setTimeout(loadToday, 700); }
+      }
+      if (o.NIGHT !== undefined) {
+        const isNight = o.NIGHT === '1';
+        if (isNight === nightMode) nightLockUntil = 0;
+        else if (Date.now() >= nightLockUntil) { nightMode = isNight; updateNightModeUI(nightMode); }
+      }
+      if (o.RFID && o.RFID !== 'None') $('rfidUidDisplay').innerText = o.RFID;
+      if (o.SMOKE !== undefined) {
+        const on = o.SMOKE === '1';
+        $('secSmoke').innerText = on ? '⚠️ CÓ KHÓI/GAS!' : 'An toàn';
+        $('secSmoke').className = on ? 'text-rose-600 font-bold animate-pulse' : 'text-emerald-600';
+      }
+      if (o.DOOR !== undefined) {
+        const open = o.DOOR === '1';
+        $('secDoor').innerText = open ? 'OPEN' : 'CLOSED';
+        $('secDoor').className = open ? 'text-rose-600 font-bold' : 'text-emerald-600 font-bold';
+        $('sbDoor').innerText = open ? 'Cửa đang mở!' : 'Đóng (An toàn)';
+      }
+      if (o.PIR !== undefined) $('secMotion').innerText = o.PIR === '1' ? 'Phát hiện chuyển động!' : 'Không có';
+      if (o.SIM !== undefined) {
+        const ok = o.SIM === '1';
+        $('simStatus').innerText = ok ? 'Sẵn sàng' : 'Lỗi kết nối';
+        $('simStatus').className = ok ? 'badge bg-emerald-100 text-emerald-700' : 'badge bg-rose-100 text-rose-700';
+      }
+    }
+    function sendCommand(cmd) { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(cmd)); }
+
+    $('dailyMonth').value = new Date().toLocaleDateString('sv-SE').slice(0, 7);
+    go('customers');
+    lucide.createIcons();
+    connectWebSocket();
+    loadToday(); loadTraffic(); loadDaily(); loadProducts(); loadInventory(); loadInvoices(); loadEnergy(); loadIncidents();
+    setInterval(loadToday, 15000);
+    setInterval(loadTraffic, 60000);
+    setInterval(loadDaily, 60000);
+    setInterval(loadInventory, 10000);
+    setInterval(loadEnergy, 60000);
+  </script>
+</body>
+
+</html>
